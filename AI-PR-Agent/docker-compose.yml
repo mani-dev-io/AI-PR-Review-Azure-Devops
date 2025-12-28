@@ -1,0 +1,40 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    volumes:
+      - ./ollama_data:/root/.ollama
+    ports:
+      - "11434:11434"
+    shm_size: '2gb'
+
+  pr-agent:
+    image: codiumai/pr-agent:latest
+    container_name: pr-agent
+    depends_on:
+      - ollama
+    environment:
+      CONFIG.GIT_PROVIDER: azure
+      AZURE_DEVOPS.PAT: ${AZURE_PAT}
+      AZURE_DEVOPS.ORG: https://dev.azure.com/<org>/
+
+      CONFIG.MODEL: ollama/llama3.1:8b
+      CONFIG.CUSTOM_MODEL_MAX_TOKENS: "16000"
+
+      LITELLM_PARAMS: '{"timeout":300}'
+      CONFIG.OLLAMA_TIMEOUT: "300"
+      OLLAMA.API_BASE: http://ollama:11434
+
+      PR_REVIEWER.INLINE_CODE_SUGGESTIONS: "true"
+      PR_CODE_SUGGESTIONS.PR_CODE_SUGGESTIONS_STRATEGY: threaded_code_suggestions
+      AZURE_DEVOPS.USE_DYNAMIC_CONTEXT: "true"
+      PR_REVIEWER.REQUIRE_LINE_REFERENCED_COMMENTS: "true"
+      PR_REVIEWER.AZURE_DEVOPS_CREATE_UNRESOLVED_THREADS: "true"
+      PR_REVIEWER.DISABLE_SUMMARY: "true"
+      PR_REVIEWER.EXTRA_INSTRUCTIONS: >
+        Prefix every comment with:
+        [PR-AGENT commented] ACTION REQUIRED.
+        Only report security issues when real user input or external data is involved.
+        Prefer short, mechanical comments.
+
+    entrypoint: ["tail", "-f", "/dev/null"]
